@@ -1,0 +1,9 @@
+ultralytics
+opencv-python
+supervision
+numpy
+pandas
+streamlit
+python-dotenv
+pytest
+ruff
