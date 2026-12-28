@@ -7,7 +7,7 @@
 ## Fase 1: base
 - [x] Estructura, config, dependencias con versiones probadas
 - [x] Lectura de video (test: clip sintético, fin de archivo)
-- [ ] Movimiento (test: punto móvil detectado, fondo quieto sin detecciones)
+- [x] Movimiento (test: punto móvil detectado, fondo quieto sin detecciones)
 - [ ] Seguimiento (test: ID estable, oclusión breve)
 - [ ] SQLite y CSV
 ## Fase 2: modelo
