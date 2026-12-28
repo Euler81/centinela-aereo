@@ -1,3 +1,6 @@
+import argparse
+import os
+import sys
 import time
 
 from src.config import DB_PATH, VIDEO_SOURCE
@@ -9,6 +12,9 @@ from src.video.reader import VideoReader
 
 class Pipeline:
     def __init__(self, video_source=VIDEO_SOURCE):
+        if not os.path.exists(video_source):
+            print(f"Error: Video no encontrado en {video_source}")
+            sys.exit(1)
         self.reader = VideoReader(video_source)
         self.detector = MotionDetector()
         self.tracker = Tracker()
@@ -28,4 +34,19 @@ class Pipeline:
                 }
                 self.storage.save_detection(data)
             frames_count += 1
-        return frames_count / (time.time() - start_time)
+        
+        duration = time.time() - start_time
+        return frames_count, duration
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--source", default=VIDEO_SOURCE)
+    args = parser.parse_args()
+    
+    pipeline = Pipeline(args.source)
+    frames, duration = pipeline.run()
+    
+    print(f"Cuadros procesados: {frames}")
+    print(f"FPS de procesamiento: {frames/duration:.2f}")
+    print(f"Ruta DB: {DB_PATH}")
+
