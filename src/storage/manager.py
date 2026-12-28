@@ -18,12 +18,15 @@ class Storage:
             conn.commit()
 
     def save_detection(self, data):
-        with sqlite3.connect(self.db_path) as conn:
-            conn.execute('INSERT INTO detections VALUES (?,?,?,?,?,?,?,?,?,?,?)', tuple(data.values()))
-            conn.commit()
+        self.conn.execute('INSERT INTO detections VALUES (?,?,?,?,?,?,?,?,?,?,?)', tuple(data.values()))
+        self.conn.commit()
 
     def save_detections(self, detections_list):
         self.conn.executemany('INSERT INTO detections VALUES (?,?,?,?,?,?,?,?,?,?,?)', [tuple(d.values()) for d in detections_list])
+        self.conn.commit()
+
+    def save_track(self, track_data):
+        self.conn.execute('INSERT INTO tracks VALUES (?,?,?,?,?,?,?,?,?)', tuple(track_data.values()))
         self.conn.commit()
 
     def export_csv(self, run_id, output_path):

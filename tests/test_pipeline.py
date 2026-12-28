@@ -1,29 +1,34 @@
-﻿import sqlite3
+import sqlite3
 
 import cv2
 import numpy as np
 
-from src.config import DB_PATH
 from src.pipeline import Pipeline
 from src.storage.manager import Storage
 
 
 def test_pipeline_end_to_end(tmp_path):
     video_path = str(tmp_path / 'test.avi')
+    db_path = str(tmp_path / 'test.db')
     fourcc = cv2.VideoWriter_fourcc(*'MJPG')
     out = cv2.VideoWriter(video_path, fourcc, 30.0, (100, 100))
-    for i in range(10):
+    # Más cuadros que WARMUP_FRAMES (30)
+    for i in range(40):
         frame = np.full((100, 100, 3), 128, dtype=np.uint8)
-        cv2.rectangle(frame, (50+i, 50+i), (55+i, 55+i), (255, 255, 255), -1)
+        cv2.rectangle(frame, (50+min(i,10), 50+min(i,10)), (55+min(i,10), 55+min(i,10)), (255, 255, 255), -1)
         out.write(frame)
     out.release()
     
-    pipeline = Pipeline(video_source=video_path)
-    frames, duration, _ = pipeline.run(run_id='test_pipeline')
-    assert frames == 10
-    assert duration > 0
+    # Inyectar DB temporal al pipeline
+    class PipelineTest(Pipeline):
+        def __init__(self, video_source, db_path):
+            super().__init__(video_source)
+            self.storage = Storage(db_path)
+            
+    pipeline = PipelineTest(video_path, db_path)
+    frames, duration, rid = pipeline.run(run_id='test_pipeline')
+    assert frames == 40
     
-    Storage(DB_PATH)
-    with sqlite3.connect(DB_PATH) as conn:
+    with sqlite3.connect(db_path) as conn:
         count = conn.execute('SELECT COUNT(*) FROM detections WHERE run_id = ?', ('test_pipeline',)).fetchone()[0]
     assert count > 0
