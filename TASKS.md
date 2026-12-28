@@ -9,7 +9,7 @@
 - [x] Lectura de video (test: clip sintético, fin de archivo)
 - [x] Movimiento (test: punto móvil detectado, fondo quieto sin detecciones)
 - [x] Seguimiento (test: ID estable, oclusión breve)
-- [ ] SQLite y CSV
+- [x] SQLite y CSV
 ## Fase 2: modelo
 - [ ] Preparar datos con separación por video
 - [ ] Ajustar detector y guardar configuración
