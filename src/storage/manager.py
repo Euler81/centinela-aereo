@@ -9,6 +9,7 @@ class Storage:
     def __init__(self, db_path=DB_PATH):
         self.db_path = db_path
         self._init_db()
+        self.conn = sqlite3.connect(self.db_path, check_same_thread=False)
 
     def _init_db(self):
         with sqlite3.connect(self.db_path) as conn:
@@ -21,7 +22,11 @@ class Storage:
             conn.execute('INSERT INTO detections VALUES (?,?,?,?,?,?,?,?,?,?,?)', tuple(data.values()))
             conn.commit()
 
+    def save_detections(self, detections_list):
+        self.conn.executemany('INSERT INTO detections VALUES (?,?,?,?,?,?,?,?,?,?,?)', [tuple(d.values()) for d in detections_list])
+        self.conn.commit()
+
     def export_csv(self, run_id, output_path):
-        with sqlite3.connect(self.db_path) as conn:
-            df = pd.read_sql('SELECT * FROM detections WHERE run_id = ?', conn, params=(run_id,))
-            df.to_csv(output_path, index=False)
+        df = pd.read_sql('SELECT * FROM detections WHERE run_id = ?', self.conn, params=(run_id,))
+        df.to_csv(output_path, index=False)
+        return output_path

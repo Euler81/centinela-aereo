@@ -1,8 +1,10 @@
-﻿import cv2
+import cv2
+
+from src.config import MOG2_HISTORY, MOG2_VAR_THRESHOLD
 
 
 class MotionDetector:
-    def __init__(self, history=1, var_threshold=10):
+    def __init__(self, history=MOG2_HISTORY, var_threshold=MOG2_VAR_THRESHOLD):
         self.subtractor = cv2.createBackgroundSubtractorMOG2(
             history=history, varThreshold=var_threshold, detectShadows=False
         )
