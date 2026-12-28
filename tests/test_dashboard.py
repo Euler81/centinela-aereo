@@ -1,14 +1,46 @@
-﻿import sqlite3
+from pathlib import Path
 
-from app.data_logic.dashboard_data import get_tracks
+from streamlit.testing.v1 import AppTest
+
+from src import config
+from src.analysis.dashboard_data import get_run_ids, get_tracks, get_trajectories
+from src.pipeline import Pipeline
+from tests.test_pipeline import make_video
+
+APP = str(Path(__file__).resolve().parents[1] / 'app' / 'main.py')
+
+
+def run_pipeline(tmp_path):
+    video = tmp_path / 'test.avi'
+    database = str(tmp_path / 'test.db')
+    make_video(video)
+    run_id = Pipeline(str(video), database).run()[2]
+    return database, run_id
 
 
 def test_dashboard_data(tmp_path):
-    db_path = tmp_path / 'test.db'
-    with sqlite3.connect(db_path) as conn:
-        conn.execute('CREATE TABLE tracks (run_id TEXT, track_id INTEGER, t_start REAL, t_end REAL, class TEXT, confidence REAL, direction_deg REAL, speed_px_s REAL, alert INTEGER)')
-        conn.execute('INSERT INTO tracks VALUES (?,?,?,?,?,?,?,?,?)', ('test_run', 1, 0, 10, 'no identificado', 1.0, 0, 0, 0))
-        conn.commit()
-    
-    tracks = get_tracks(str(db_path), 'test_run')
-    assert len(tracks) == 1
+    database, run_id = run_pipeline(tmp_path)
+
+    assert get_run_ids(database) == [run_id]
+    assert len(get_tracks(database, run_id)) == 1
+    assert len(get_trajectories(database, run_id)) >= 55
+
+
+def test_dashboard_shows_run(tmp_path, monkeypatch):
+    database, run_id = run_pipeline(tmp_path)
+    monkeypatch.setattr(config, 'DB_PATH', database)
+
+    app = AppTest.from_file(APP, default_timeout=30).run()
+
+    assert not app.exception
+    assert app.selectbox[0].value == run_id
+    assert app.metric[0].value == '1'
+
+
+def test_dashboard_without_data(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, 'DB_PATH', str(tmp_path / 'vacia.db'))
+
+    app = AppTest.from_file(APP, default_timeout=30).run()
+
+    assert not app.exception
+    assert app.warning
