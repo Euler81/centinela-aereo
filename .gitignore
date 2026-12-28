@@ -1,8 +1,10 @@
 .env
 .venv/
+venv-test/
 __pycache__/
 data/*
 !data/sample/
 models/
 runs/
 *.pt
+.vscode/

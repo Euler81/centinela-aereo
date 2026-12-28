@@ -5,7 +5,7 @@
 - [ ] Solicitar Drone-vs-Bird
 - [ ] Grabar o conseguir un clip de muestra con permiso
 ## Fase 1: base
-- [ ] Estructura, config, dependencias con versiones probadas
+- [x] Estructura, config, dependencias con versiones probadas
 - [ ] Lectura de video (test: clip sintético, fin de archivo)
 - [ ] Movimiento (test: punto móvil detectado, fondo quieto sin detecciones)
 - [ ] Seguimiento (test: ID estable, oclusión breve)
