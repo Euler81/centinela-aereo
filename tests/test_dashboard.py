@@ -1,10 +1,12 @@
 from pathlib import Path
 
+import cv2
 from streamlit.testing.v1 import AppTest
 
 from src import config
 from src.analysis.dashboard_data import get_run_ids, get_tracks, get_trajectories
 from src.pipeline import Pipeline
+from tests.test_live import FakeCamera
 from tests.test_pipeline import make_video
 
 APP = str(Path(__file__).resolve().parents[1] / 'app' / 'main.py')
@@ -44,3 +46,17 @@ def test_dashboard_without_data(tmp_path, monkeypatch):
 
     assert not app.exception
     assert app.warning
+
+
+def test_dashboard_camera_button(tmp_path, monkeypatch):
+    database = str(tmp_path / 'camara.db')
+    monkeypatch.setattr(config, 'DB_PATH', database)
+    monkeypatch.setattr(cv2, 'VideoCapture', FakeCamera)
+
+    app = AppTest.from_file(APP, default_timeout=30).run()
+    next(b for b in app.button if b.label == 'Iniciar cámara').click().run()
+
+    assert not app.exception
+    assert app.success
+    assert app.metric[0].value == '1'
+    assert len(get_run_ids(database)) == 1

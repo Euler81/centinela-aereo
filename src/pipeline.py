@@ -25,7 +25,7 @@ class Pipeline:
         os.makedirs(os.path.dirname(db_path) or '.', exist_ok=True)
         self.storage = Storage(db_path)
 
-    def run(self, run_id=None, show=False):
+    def run(self, run_id=None, show=False, on_frame=None):
         run_id = run_id or uuid.uuid4().hex[:8]
         start = time.time()
         frames = 0
@@ -60,6 +60,9 @@ class Pipeline:
             frames += 1
             if show and not self._show(frame, history):
                 break
+            # on_frame recibe el cuadro anotado; si devuelve False, se detiene
+            if on_frame and on_frame(self._annotate(frame, history), now) is False:
+                break
             if len(pending) >= 100:
                 self.storage.save_detections(pending)
                 pending = []
@@ -92,7 +95,12 @@ class Pipeline:
         return frames, time.time() - start, run_id, tracks
 
     def _show(self, frame, history):
-        """Dibuja los tracks confirmados. Devuelve False si se pide salir (q o Esc)."""
+        """Ventana de OpenCV. Devuelve False si se pide salir (q o Esc)."""
+        cv2.imshow('Centinela Aereo - q para salir', self._annotate(frame, history))
+        return cv2.waitKey(1) & 0xFF not in (ord('q'), 27)
+
+    def _annotate(self, frame, history):
+        """Copia del cuadro con los tracks confirmados marcados."""
         view = frame.copy()
         for tid, track in self.tracker.tracks.items():
             if track['lost_frames'] or len(history.get(tid, [])) < MIN_TRACK_FRAMES:
@@ -101,8 +109,7 @@ class Pipeline:
             cv2.rectangle(view, (x - 6, y - 6), (x + w + 6, y + h + 6), (0, 255, 255), 2)
             cv2.putText(view, f'ID {tid} {UNKNOWN}', (x - 6, max(y - 12, 15)),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 255), 1)
-        cv2.imshow('Centinela Aereo - q para salir', view)
-        return cv2.waitKey(1) & 0xFF not in (ord('q'), 27)
+        return view
 
 
 def main():

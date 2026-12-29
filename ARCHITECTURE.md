@@ -6,7 +6,7 @@ Video -> movimiento -> detector -> seguimiento -> caracterización -> alertas ->
 1. Video: cuadros con marca de tiempo; reconexión en RTSP.
 2. Movimiento: resta de fondo MOG2 (OpenCV) y máscara configurable de la escena.
 3. Detector: YOLO ajustado a drone, bird, airplane. Inferencia sobre recortes de las zonas con movimiento y barrido completo periódico.
-4. Seguimiento: ByteTrack. Probar con objetos diminutos, donde la asociación por solapamiento puede fallar; alternativa: distancia entre centros con filtro de Kalman.
+4. Seguimiento: tracker propio por distancia entre centros, con predicción de velocidad constante.
 5. Caracterización: clase por promedio de confianza a lo largo de la trayectoria.
 6. Alertas: clase dron, confianza >= umbral, durante MIN_TRACK_FRAMES.
 
