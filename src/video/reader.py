@@ -8,7 +8,9 @@ class VideoReader:
         if not os.path.exists(source) and not (isinstance(source, str) and source.isdigit()):
             raise FileNotFoundError(f"Archivo de video no encontrado: {source}")
         
-        self.cap = cv2.VideoCapture(source)
+        # Un número ("0", "1") es una cámara: OpenCV lo necesita como entero
+        self.live = isinstance(source, str) and source.isdigit()
+        self.cap = cv2.VideoCapture(int(source) if self.live else source)
         if not self.cap.isOpened():
             raise ValueError(f"No se pudo abrir el video: {source}")
             

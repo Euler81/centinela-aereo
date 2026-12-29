@@ -25,20 +25,31 @@ class Pipeline:
         os.makedirs(os.path.dirname(db_path) or '.', exist_ok=True)
         self.storage = Storage(db_path)
 
-    def run(self, run_id=None):
+    def run(self, run_id=None, show=False):
         run_id = run_id or uuid.uuid4().hex[:8]
         start = time.time()
         frames = 0
         pending = []
         history = {}
+        live = self.reader.live
+        frames_iter = iter(self.reader)
 
-        for frame in self.reader:
+        while True:
+            # Ctrl+C corta la captura y conserva lo registrado
+            try:
+                frame = next(frames_iter, None)
+            except KeyboardInterrupt:
+                break
+            if frame is None:
+                break
+            # En cámara se usa el reloj; en archivo, el tiempo del video
+            now = time.time() - start if live else frames / self.fps
             # El detector aprende el fondo en todos los cuadros, incluido el calentamiento
             detections, _ = self.detector.detect(frame)
             if frames >= WARMUP_FRAMES:
                 for tid in self.tracker.update(detections):
                     x, y, w, h = self.tracker.tracks[tid]['box']
-                    t = frames / self.fps
+                    t = now
                     cx, cy = x + w / 2, y + h / 2
                     history.setdefault(tid, []).append((t, cx, cy))
                     pending.append({
@@ -47,6 +58,8 @@ class Pipeline:
                         'class': UNKNOWN, 'confidence': None, 'source': 'movimiento',
                     })
             frames += 1
+            if show and not self._show(frame, history):
+                break
             if len(pending) >= 100:
                 self.storage.save_detections(pending)
                 pending = []
@@ -70,15 +83,32 @@ class Pipeline:
                 'class': UNKNOWN, 'confidence': None,
                 'direction_deg': direction, 'speed_px_s': speed, 'alert': 0,
             })
-            tracks.append({'id': tid, 'frames': len(points), 'seconds': len(points) / self.fps})
+            duration = seconds if live else len(points) / self.fps
+            tracks.append({'id': tid, 'frames': len(points), 'seconds': duration})
 
         tracks.sort(key=lambda item: item['frames'], reverse=True)
+        if show:
+            cv2.destroyAllWindows()
         return frames, time.time() - start, run_id, tracks
+
+    def _show(self, frame, history):
+        """Dibuja los tracks confirmados. Devuelve False si se pide salir (q o Esc)."""
+        view = frame.copy()
+        for tid, track in self.tracker.tracks.items():
+            if track['lost_frames'] or len(history.get(tid, [])) < MIN_TRACK_FRAMES:
+                continue
+            x, y, w, h = track['box']
+            cv2.rectangle(view, (x - 6, y - 6), (x + w + 6, y + h + 6), (0, 255, 255), 2)
+            cv2.putText(view, f'ID {tid} {UNKNOWN}', (x - 6, max(y - 12, 15)),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 255), 1)
+        cv2.imshow('Centinela Aereo - q para salir', view)
+        return cv2.waitKey(1) & 0xFF not in (ord('q'), 27)
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--source', default=VIDEO_SOURCE)
+    parser.add_argument('--source', default=VIDEO_SOURCE, help='archivo o número de cámara')
+    parser.add_argument('--show', action='store_true', help='ver la detección en vivo')
     args = parser.parse_args()
 
     try:
@@ -87,13 +117,14 @@ def main():
         print(f'Error: {error}')
         sys.exit(1)
 
-    frames, duration, run_id, tracks = pipeline.run()
+    frames, duration, run_id, tracks = pipeline.run(show=args.show)
     csv_path = os.path.join(os.path.dirname(DB_PATH), f'output_{run_id}.csv')
     pipeline.storage.export_csv(run_id, csv_path)
 
     print(f'Run ID: {run_id}')
     print(f'Cuadros procesados: {frames}')
-    print(f'FPS del video: {pipeline.fps:.2f}')
+    if not pipeline.reader.live:
+        print(f'FPS del video: {pipeline.fps:.2f}')
     print(f'FPS de procesamiento: {frames / duration:.2f}')
     print(f'Tracks: {len(tracks)}')
     for track in tracks[:5]:
