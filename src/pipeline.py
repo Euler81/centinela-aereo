@@ -7,8 +7,15 @@ import uuid
 
 import cv2
 
+from src.analysis.alerts import AlertManager
 from src.config import DB_PATH, MIN_TRACK_FRAMES, VIDEO_SOURCE, WARMUP_FRAMES
 from src.detection.motion import MotionDetector
+
+try:
+    from src.classification.model import Classifier
+    HAS_CLASSIFIER = True
+except ImportError:
+    HAS_CLASSIFIER = False
 from src.storage.manager import Storage
 from src.tracking.tracker import Tracker
 from src.video.reader import VideoReader
@@ -22,8 +29,10 @@ class Pipeline:
         self.fps = self.reader.cap.get(cv2.CAP_PROP_FPS) or 30.0
         self.detector = MotionDetector()
         self.tracker = Tracker()
+        self.classifier = Classifier() if HAS_CLASSIFIER else None
         os.makedirs(os.path.dirname(db_path) or '.', exist_ok=True)
         self.storage = Storage(db_path)
+        self.alert_manager = AlertManager(self.storage)
 
     def run(self, run_id=None, show=False, on_frame=None):
         run_id = run_id or uuid.uuid4().hex[:8]
@@ -47,7 +56,15 @@ class Pipeline:
             # El detector aprende el fondo en todos los cuadros, incluido el calentamiento
             detections, _ = self.detector.detect(frame)
             if frames >= WARMUP_FRAMES:
-                for tid in self.tracker.update(detections):
+                tracker_ids = self.tracker.update(detections)
+                for tid in tracker_ids:
+                    # Clasificación
+                    if self.classifier:
+                        cls_name, conf = self.classifier.classify(self.tracker.tracks[tid]['box'], frame)
+                    else:
+                        cls_name, conf = UNKNOWN, 0.0
+
+                    self.alert_manager.process_detection(run_id, frames, tid, cls_name, conf)
                     x, y, w, h = self.tracker.tracks[tid]['box']
                     t = now
                     cx, cy = x + w / 2, y + h / 2
@@ -55,7 +72,7 @@ class Pipeline:
                     pending.append({
                         'run_id': run_id, 'frame': frames, 't': t, 'track_id': tid,
                         'x': cx, 'y': cy, 'w': w, 'h': h,
-                        'class': UNKNOWN, 'confidence': None, 'source': 'movimiento',
+                        'class': cls_name, 'confidence': conf, 'source': 'movimiento',
                     })
             frames += 1
             if show and not self._show(frame, history):
@@ -80,11 +97,12 @@ class Pipeline:
             seconds = t1 - t0
             # Dirección en la imagen: 0 = derecha, antihorario
             direction = math.degrees(math.atan2(-dy, dx)) % 360 if (dx or dy) else None
+            is_alert = 1 if self.storage.get_alert_for_track(run_id, tid) else 0
             speed = math.hypot(dx, dy) / seconds if seconds else None
             self.storage.save_track({
                 'run_id': run_id, 'track_id': tid, 't_start': t0, 't_end': t1,
                 'class': UNKNOWN, 'confidence': None,
-                'direction_deg': direction, 'speed_px_s': speed, 'alert': 0,
+                'direction_deg': direction, 'speed_px_s': speed, 'alert': is_alert,
             })
             duration = seconds if live else len(points) / self.fps
             tracks.append({'id': tid, 'frames': len(points), 'seconds': duration})

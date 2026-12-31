@@ -19,11 +19,17 @@ def get_run_ids(db_path):
 
 
 def get_tracks(db_path, run_id):
+    # Ajustar consulta para incluir alertas
     return _query(db_path,
                   'SELECT track_id, t_start, t_end, t_end - t_start AS duration_s, class, '
-                  'direction_deg, speed_px_s FROM tracks WHERE run_id = ? '
+                  'direction_deg, speed_px_s, alert FROM tracks WHERE run_id = ? '
                   'ORDER BY duration_s DESC', (run_id,))
 
+
+
+def get_alerts(db_path, run_id):
+    """Alertas registradas para una ejecución."""
+    return _query(db_path, 'SELECT track_id, frame, class FROM alerts WHERE run_id = ?', (run_id,))
 
 def get_trajectories(db_path, run_id):
     """Puntos de los tracks validados (los que están en la tabla tracks)."""

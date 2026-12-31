@@ -7,7 +7,12 @@ import streamlit as st
 # "streamlit run" solo agrega app/ al path: sumamos la raíz del proyecto
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from src.analysis.dashboard_data import get_run_ids, get_tracks, get_trajectories
+from src.analysis.dashboard_data import (
+    get_alerts,
+    get_run_ids,
+    get_tracks,
+    get_trajectories,
+)
 from src.config import DB_PATH
 from src.pipeline import Pipeline
 
@@ -26,10 +31,16 @@ def analyze(source, max_seconds=None):
         return max_seconds is None or seconds < max_seconds
 
     try:
-        frames, _, _, tracks = Pipeline(source, DB_PATH).run(on_frame=on_frame)
+        frames, _, run_id, tracks = Pipeline(source, DB_PATH).run(on_frame=on_frame)
     except (FileNotFoundError, ValueError) as error:
         st.error(f'No se pudo abrir la fuente: {error}')
         return
+
+    alerts = get_alerts(DB_PATH, run_id)
+    if not alerts.empty:
+        alert_ids = sorted(alerts['track_id'].unique())
+        st.error(f'¡Alerta! Se detectaron {len(alerts)} alertas (IDs: {", ".join(map(str, alert_ids))})')
+    
     st.success(f'Listo: {frames} cuadros y {len(tracks)} tracks. Ver la pestaña Resultados.')
 
 
@@ -41,6 +52,10 @@ def show_results():
 
     run_id = st.selectbox('Ejecución (la primera es la más reciente)', run_ids)
     tracks = get_tracks(DB_PATH, run_id)
+    alerts = get_alerts(DB_PATH, run_id)
+    if not alerts.empty:
+        alert_ids = sorted(alerts['track_id'].unique())
+        st.error(f'¡Alerta! Se detectaron {len(alerts)} alertas (IDs: {", ".join(map(str, alert_ids))})')
     st.metric('Tracks', len(tracks))
     if tracks.empty:
         st.info('Esta ejecución no tiene tracks suficientemente largos.')

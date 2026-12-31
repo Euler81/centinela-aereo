@@ -17,7 +17,8 @@ class Tracker:
             best_track_id = None
             min_dist = self.max_distance
             for tid, t in self.tracks.items():
-                if tid in assigned_tracks: continue
+                if tid in assigned_tracks:
+                    continue
                 pred_center = (t['center'][0] + t['velocity'][0], t['center'][1] + t['velocity'][1])
                 dist = np.linalg.norm(np.array(center) - np.array(pred_center))
                 if dist < min_dist:

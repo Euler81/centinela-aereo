@@ -23,6 +23,11 @@ def make_video(path, frames=100):
 def test_pipeline_end_to_end(tmp_path):
     video = tmp_path / 'test.avi'
     database = tmp_path / 'test.db'
+    # Asegurar valores por defecto en pruebas sin depender del .env externo
+    from src import config
+    config.MIN_TRACK_FRAMES = 5
+    config.DB_PATH = str(tmp_path / 'test.db')
+
     make_video(video)
 
     frames, _, run_id, tracks = Pipeline(str(video), str(database)).run()

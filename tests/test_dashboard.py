@@ -60,3 +60,23 @@ def test_dashboard_camera_button(tmp_path, monkeypatch):
     assert app.success
     assert app.metric[0].value == '1'
     assert len(get_run_ids(database)) == 1
+
+
+def test_dashboard_alert_notice(tmp_path, monkeypatch):
+    database, run_id = run_pipeline(tmp_path)
+    monkeypatch.setattr(config, 'DB_PATH', database)
+
+    # Sin alerta: no se muestra st.error
+    app_no_alert = AppTest.from_file(APP, default_timeout=30).run()
+    assert not app_no_alert.error
+
+    # Con alerta: se muestra st.error
+    from src.storage.manager import Storage
+    storage = Storage(database)
+    storage.save_alert({'run_id': run_id, 'track_id': 0, 'frame': 10, 'class': 'dron', 'alert_time': 1.0})
+
+    app_alert = AppTest.from_file(APP, default_timeout=30).run()
+    assert app_alert.error
+    assert '1' in app_alert.error[0].value
+    assert '0' in app_alert.error[0].value
+

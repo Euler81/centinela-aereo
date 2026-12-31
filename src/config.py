@@ -9,6 +9,7 @@ VIDEO_SOURCE = os.getenv('VIDEO_SOURCE', 'data/sample/demo.mp4')
 MODEL_PATH = os.getenv('MODEL_PATH') if os.getenv('MODEL_PATH') else None
 DEVICE = os.getenv('DEVICE', 'cpu')
 CONF_THRESHOLD = float(os.getenv('CONF_THRESHOLD', '0.25'))
+ALERT_MIN_FRAMES = int(os.getenv('ALERT_MIN_FRAMES', '10'))
 ALERT_CONF = float(os.getenv('ALERT_CONF', '0.6'))
 MIN_TRACK_FRAMES = int(os.getenv('MIN_TRACK_FRAMES', '10'))
 TILE_SIZE = int(os.getenv('TILE_SIZE', '640'))
