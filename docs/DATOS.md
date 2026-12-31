@@ -7,3 +7,4 @@
 | Aves (propios) | Sin verificar | Sin verificar | Pendiente |
 | Cielo vacío (propios) | Sin verificar | Sin verificar | Pendiente |
 | Aviones | Sin verificar | Sin verificar | Pendiente |
+| Aves (propios) | Sin verificar | Sin verificar | Pendiente |
