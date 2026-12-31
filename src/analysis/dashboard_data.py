@@ -1,4 +1,4 @@
-import sqlite3
+﻿import sqlite3
 from contextlib import closing
 from pathlib import Path
 
@@ -29,6 +29,8 @@ def get_tracks(db_path, run_id):
 
 def get_alerts(db_path, run_id):
     """Alertas registradas para una ejecución."""
+    if _query(db_path, "SELECT name FROM sqlite_master WHERE name = 'alerts'").empty:
+        return pd.DataFrame(columns=['track_id', 'frame', 'class'])
     return _query(db_path, 'SELECT track_id, frame, class FROM alerts WHERE run_id = ?', (run_id,))
 
 def get_trajectories(db_path, run_id):

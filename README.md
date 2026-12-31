@@ -4,7 +4,12 @@
 
 Proyecto para el Challenge Innovatón *Detección inteligente de móviles aéreos*.
 
-> **Estado: prototipo.** Detecta y sigue objetos en movimiento. Todavía **no distingue** drones, aves o aviones, no emite alertas y no fue probado con drones reales.
+> **Estado: prototipo.** Detecta y sigue objetos en movimiento. Todavía **no distingue** drones, aves o aviones y no fue probado con drones reales. La lógica de alertas está lista, pero no se activa hasta sumar un clasificador.
+
+## El tablero
+![Tablero de Centinela Aéreo con dos trayectorias](docs/img/tablero.png)
+
+*Resultado sobre `data/sample/demo.mp4`, un video sintético.*
 
 ## El problema
 Un dron que vuela bajo cerca de una instalación crítica es pequeño, rápido y fácil de pasar por alto. La pregunta del desafío es cuánto se puede lograr con una cámara común y software abierto.
@@ -23,30 +28,57 @@ Un dron que vuela bajo cerca de una instalación crítica es pequeño, rápido y
 
 **Lo difícil:** a distancia un dron ocupa muy pocos píxeles; las nubes, las ramas y el temblor de la cámara también se mueven; y con una sola cámara sin calibrar no se puede medir la altura real.
 
-## Probalo en 3 pasos (Windows)
-    python -m venv .venv
-    .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-    .\.venv\Scripts\python.exe -m streamlit run app/main.py
+## Cómo se usa (Windows)
+Necesitás Python 3.11 o superior y Git.
 
-En el tablero:
-- **Video:** subí una grabación de cámara fija.
-- **Cámara en vivo:** webcam o celular conectado a la PC.
-- **Resultados:** tracks, trayectorias y CSV.
+### 1. Instalar (una sola vez)
+```powershell
+git clone https://github.com/Euler81/centinela-aereo.git
+cd centinela-aereo
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
 
-Desde la consola (se sale con `q`):
+### 2. Abrir el tablero
+```powershell
+.\.venv\Scripts\python.exe -m streamlit run app\main.py
+```
+Se abre en <http://localhost:8501>. Para cerrarlo, `Ctrl+C` en la terminal.
 
-    .\.venv\Scripts\python.exe -m src.pipeline --source 0 --show
+### 3. Analizar
+- **Video:** en la pestaña *Video*, subí `data\sample\demo.mp4` o una grabación propia y tocá *Analizar video*.
+- **Cámara en vivo:** elegí el número de cámara (0 suele ser la principal) y la duración, y tocá *Iniciar cámara*. Dejala fija.
+
+### 4. Leer los resultados
+En la pestaña *Resultados* elegí una ejecución (la primera es la más reciente).
+
+| Dato | Qué significa |
+|---|---|
+| Objetos seguidos | Cantidad de trayectorias confirmadas |
+| Mayor permanencia | Tiempo del objeto que más se vio |
+| Velocidad máxima | En píxeles por segundo, no en km/h |
+| Alertas | Queda en 0 mientras no haya clasificador |
+| Mapa de trayectorias | Recorrido en la imagen; el círculo es el último punto |
+
+Con *Descargar tracks (CSV)* te llevás la tabla.
+
+### Desde la consola
+```powershell
+.\.venv\Scripts\python.exe -m src.pipeline --source data\sample\demo.mp4 --show
+```
+Usá `--source 0` para la cámara. Se sale con `q`.
 
 ## Pruebas
     .\.venv\Scripts\python.exe -m pytest tests -q
-    .\.venv\Scripts\python.exe -m ruff check src app tests
+    .\.venv\Scripts\python.exe -m ruff check src app tests scripts
 
 ## Hoja de ruta
 - [x] Video, cámara, movimiento, seguimiento y registro
 - [x] Tablero con video y cámara
 - [ ] Calibrar con video real
-- [ ] Datos y modelo para clasificar
-- [ ] Alertas
+- [x] Separación de datos por video
+- [ ] Videos reales etiquetados y modelo para clasificar
+- [x] Lógica de alertas y aviso en el tablero
 - [ ] Estimación de distancia y altura
 
 ## Uso responsable
