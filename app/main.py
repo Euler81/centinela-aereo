@@ -2,6 +2,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+import cv2
 import streamlit as st
 
 # "streamlit run" solo agrega app/ al path: sumamos la raíz del proyecto
@@ -66,6 +67,13 @@ CHART = {
 
 def analyze(source, max_seconds=None):
     """Procesa un video o una cámara mostrando los cuadros anotados."""
+    # El total de cuadros solo se conoce en los videos, no en la cámara
+    total = 0
+    if max_seconds is None:
+        video = cv2.VideoCapture(str(source))
+        total = int(video.get(cv2.CAP_PROP_FRAME_COUNT))
+        video.release()
+    bar = st.progress(0.0, text='Preparando el análisis…')
     screen = st.empty()
     count = 0
 
@@ -75,14 +83,22 @@ def analyze(source, max_seconds=None):
         if count % 3 == 0:
             screen.image(view, channels='BGR')
         count += 1
+        if total > 0:
+            done = min(count / total, 1.0)
+            bar.progress(done, text=f'Analizando: {done:.0%} ({count} de {total} cuadros)')
+        elif max_seconds:
+            done = min(seconds / max_seconds, 1.0)
+            bar.progress(done, text=f'Cámara: {seconds:.0f} de {max_seconds} s')
         return max_seconds is None or seconds < max_seconds
 
     try:
         frames, _, run_id, tracks = Pipeline(source, DB_PATH).run(on_frame=on_frame)
     except (FileNotFoundError, ValueError) as error:
+        bar.empty()
         st.error(f'No se pudo abrir la fuente: {error}')
         return
 
+    bar.progress(1.0, text='Análisis completo')
     alerts = get_alerts(DB_PATH, run_id)
     if not alerts.empty:
         alert_ids = sorted(alerts['track_id'].unique())
