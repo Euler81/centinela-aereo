@@ -4,7 +4,7 @@
 
 Proyecto para el Challenge Innovatón *Detección inteligente de móviles aéreos*.
 
-> **Estado: prototipo.** Detecta y sigue objetos en movimiento. Todavía **no distingue** drones, aves o aviones y no fue probado con drones reales. La lógica de alertas está lista, pero no se activa hasta sumar un clasificador.
+> **Estado: prototipo.** Detecta y sigue objetos en movimiento y, con el modelo descargado, intenta clasificarlos como dron, ave o avión. La clasificación es experimental y no fue probada con grabaciones propias de cámara fija.
 
 ## El tablero
 ![Tablero de Centinela Aéreo con dos trayectorias](docs/img/tablero.png)
@@ -57,7 +57,7 @@ En la pestaña *Resultados* elegí una ejecución (la primera es la más recient
 | Objetos seguidos | Cantidad de trayectorias confirmadas |
 | Mayor permanencia | Tiempo del objeto que más se vio |
 | Velocidad máxima | En píxeles por segundo, no en km/h |
-| Alertas | Queda en 0 mientras no haya clasificador |
+| Alertas | Objetos reconocidos como dron durante varios cuadros seguidos |
 | Mapa de trayectorias | Recorrido en la imagen; el círculo es el último punto |
 
 Con *Descargar tracks (CSV)* te llevás la tabla.
@@ -68,6 +68,14 @@ Con *Descargar tracks (CSV)* te llevás la tabla.
 ```
 Usá `--source 0` para la cámara. Se sale con `q`.
 
+## Modelo de clasificación (opcional)
+```powershell
+.\.venv\Scripts\python.exe scripts\download_model.py
+```
+YOLO11s de [JeyaVardhan-L](https://github.com/JeyaVardhan-L/Train_YOLO_Customdataset) (código MIT), entrenado con un [dataset de Roboflow](https://universe.roboflow.com/subhranil-dey-wttsv/drone-detection-axkso/dataset/3) (CC BY 4.0) y ejecutado con Ultralytics (AGPL-3.0).
+
+Medido sobre 592 imágenes de la validación de su autor (una de cada tres): dron, precisión 0,90 y recall 0,86; ave, 0,84 y 0,77; avión, 0,89 y 0,85. No son métricas de este sistema completo ni de cámaras propias.
+
 ## Pruebas
     .\.venv\Scripts\python.exe -m pytest tests -q
     .\.venv\Scripts\python.exe -m ruff check src app tests scripts
@@ -77,7 +85,8 @@ Usá `--source 0` para la cámara. Se sale con `q`.
 - [x] Tablero con video y cámara
 - [ ] Calibrar con video real
 - [x] Separación de datos por video
-- [ ] Videos reales etiquetados y modelo para clasificar
+- [x] Clasificador externo integrado (experimental)
+- [ ] Videos propios etiquetados para medir y ajustar
 - [x] Lógica de alertas y aviso en el tablero
 - [ ] Estimación de distancia y altura
 

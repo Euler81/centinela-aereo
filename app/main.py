@@ -135,7 +135,7 @@ st.set_page_config(page_title='Centinela Aéreo', page_icon='📡', layout='wide
 st.markdown(STYLE, unsafe_allow_html=True)
 st.markdown('<div class="hero"><h1>Centinela Aéreo</h1>'
             '<p>Detección y seguimiento de objetos en movimiento. '
-            'Todavía no distingue drones, aves o aviones.</p></div>', unsafe_allow_html=True)
+            'Clasificación experimental: dron, ave o avión.</p></div>', unsafe_allow_html=True)
 
 video_tab, camera_tab, results_tab = st.tabs(['Video', 'Cámara en vivo', 'Resultados'])
 

@@ -4,11 +4,18 @@ import os
 import sys
 import time
 import uuid
+from collections import Counter
 
 import cv2
 
 from src.analysis.alerts import AlertManager
-from src.config import DB_PATH, MIN_TRACK_FRAMES, VIDEO_SOURCE, WARMUP_FRAMES
+from src.config import (
+    CLASSIFY_EVERY,
+    DB_PATH,
+    MIN_TRACK_FRAMES,
+    VIDEO_SOURCE,
+    WARMUP_FRAMES,
+)
 from src.detection.motion import MotionDetector
 
 try:
@@ -21,6 +28,16 @@ from src.tracking.tracker import Tracker
 from src.video.reader import VideoReader
 
 UNKNOWN = 'no identificado'
+
+
+def _majority(votes):
+    """Clase mas repetida; "no identificado" si se reconocio en menos del 30 % de las veces."""
+    known = [(name, conf) for name, conf in votes if name != UNKNOWN]
+    if not known or len(known) < 0.3 * len(votes):
+        return UNKNOWN, None
+    name = Counter(n for n, _ in known).most_common(1)[0][0]
+    scores = [c for n, c in known if n == name]
+    return name, sum(scores) / len(scores)
 
 
 class Pipeline:
@@ -40,6 +57,8 @@ class Pipeline:
         frames = 0
         pending = []
         history = {}
+        self.labels = {}
+        votes = {}
         live = self.reader.live
         frames_iter = iter(self.reader)
 
@@ -59,10 +78,23 @@ class Pipeline:
                 tracker_ids = self.tracker.update(detections)
                 for tid in tracker_ids:
                     # Clasificación
-                    if self.classifier:
-                        cls_name, conf = self.classifier.classify(self.tracker.tracks[tid]['box'], frame)
-                    else:
+                    # El modelo es lento en CPU: se repite cada CLASSIFY_EVERY cuadros
+                    cached = self.labels.get(tid)
+                    if not self.classifier or len(history.get(tid, [])) < 5:
                         cls_name, conf = UNKNOWN, 0.0
+                    elif cached is None or frames - cached[2] >= CLASSIFY_EVERY:
+                        box = self.tracker.tracks[tid]['box']
+                        cls_name, conf = self.classifier.classify(box, frame)
+                        votes.setdefault(tid, []).append((cls_name, conf))
+                        # Se decide con las ultimas 5 lecturas para evitar parpadeos
+                        recent = votes[tid][-5:]
+                        if sum(name != UNKNOWN for name, _ in recent) >= 2:
+                            cls_name, conf = _majority(recent)
+                        else:
+                            cls_name, conf = UNKNOWN, 0.0
+                        self.labels[tid] = cls_name, conf, frames
+                    else:
+                        cls_name, conf = cached[:2]
 
                     self.alert_manager.process_detection(run_id, frames, tid, cls_name, conf)
                     x, y, w, h = self.tracker.tracks[tid]['box']
@@ -99,9 +131,10 @@ class Pipeline:
             direction = math.degrees(math.atan2(-dy, dx)) % 360 if (dx or dy) else None
             is_alert = 1 if self.storage.get_alert_for_track(run_id, tid) else 0
             speed = math.hypot(dx, dy) / seconds if seconds else None
+            label, score = _majority(votes.get(tid, []))
             self.storage.save_track({
                 'run_id': run_id, 'track_id': tid, 't_start': t0, 't_end': t1,
-                'class': UNKNOWN, 'confidence': None,
+                'class': label, 'confidence': score,
                 'direction_deg': direction, 'speed_px_s': speed, 'alert': is_alert,
             })
             duration = seconds if live else len(points) / self.fps
@@ -125,7 +158,7 @@ class Pipeline:
                 continue
             x, y, w, h = track['box']
             cv2.rectangle(view, (x - 6, y - 6), (x + w + 6, y + h + 6), (0, 255, 255), 2)
-            cv2.putText(view, f'ID {tid} {UNKNOWN}', (x - 6, max(y - 12, 15)),
+            cv2.putText(view, f'ID {tid} {self.labels.get(tid, (UNKNOWN,))[0]}', (x - 6, max(y - 12, 15)),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 255), 1)
         return view
 
